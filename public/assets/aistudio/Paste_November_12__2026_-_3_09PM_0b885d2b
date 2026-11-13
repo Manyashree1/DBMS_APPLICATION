@@ -1,0 +1,1563 @@
+# MASTER BUILD PROMPT — FINDIT
+## Campus Lost Property Recovery & Ownership Verification System
+
+Act as a senior full-stack software architect, database administrator, backend engineer, frontend engineer, and UI/UX designer.
+
+Your task is to design and build a complete, production-style academic DBMS mini-project called **FindIT — Campus Lost & Found Management System**.
+
+This is a four-member university DBMS project. The primary evaluation criteria are:
+
+1. Correct relational database design.
+2. Proper ER relationships and cardinalities.
+3. Database normalization up to 3NF.
+4. Meaningful SQL queries and database operations.
+5. Actual frontend-to-backend-to-MySQL connectivity.
+6. Proper authentication and role-based access control.
+7. A polished and usable frontend.
+8. Complete and demonstrable application workflows.
+
+**IMPORTANT: This is a DBMS-FIRST project. MySQL is the source of truth. Do not build a frontend-only prototype or simulate database functionality.**
+
+---
+
+# PART 1 — PROJECT OVERVIEW
+
+## 1.1 Project name
+
+FindIT
+
+Tagline: Lost something? Let's find it.
+
+Full title: Campus Lost Property Recovery and Ownership Verification System.
+
+## 1.2 Problem statement
+
+In colleges and universities, students frequently lose personal belongings such as:
+
+- ID cards
+- Books
+- Laptops
+- Chargers
+- Headphones
+- Water bottles
+- Watches
+- Keys
+- Bags
+- Other personal belongings
+
+Currently, lost and found information is often communicated through informal WhatsApp groups, classroom announcements, security offices and word of mouth.
+
+This creates problems:
+
+- Lost and found information becomes scattered.
+- Students cannot easily search for recovered objects.
+- Multiple people might claim ownership of the same item.
+- There is no systematic ownership verification.
+- There is no permanent record of item handovers.
+- Items can remain unclaimed indefinitely.
+
+FindIT solves these problems through a centralized campus-based application.
+
+## 1.3 Main objective
+
+Create a web application where:
+
+- Students can report lost belongings.
+- Students and staff can report found belongings.
+- Users can browse and search reported objects.
+- The system suggests possible lost-found matches.
+- Students can submit ownership claims.
+- Admins can verify ownership using private identifying details.
+- Authorized staff can manage physical custody.
+- Successful handovers are permanently recorded.
+- Administrators can analyse recovery statistics.
+
+## 1.4 Target users
+
+Implement three roles:
+
+**STUDENT**
+- Register and log in.
+- Submit lost reports.
+- Submit found reports.
+- Search available found items.
+- View possible matches.
+- Submit claims.
+- Answer verification questions.
+- Track claim status.
+- View their reporting history.
+
+**STAFF / VOLUNTEER**
+- Log in.
+- View assigned found items.
+- Record deposits and transfers.
+- Update item storage locations.
+- Manage custody records.
+- Assist with handovers when authorized.
+
+**ADMIN**
+- Access the administrative dashboard.
+- Review reports.
+- Manage users.
+- Manage categories and campus locations.
+- Review claims.
+- Verify ownership evidence.
+- Approve or reject claims.
+- Authorize handovers.
+- View custody history.
+- View reports and analytics.
+
+Do not allow public users to access administrator functionality.
+
+---
+
+# PART 2 — TECHNOLOGY STACK
+
+Use the following exact technology stack.
+
+## Frontend
+
+- React
+- Vite
+- JavaScript or TypeScript
+- Tailwind CSS
+- React Router
+- Axios
+- Recharts
+- Lucide React icons
+
+## Backend
+
+- Node.js
+- Express.js
+- REST API architecture
+- mysql2 with connection pooling
+- JWT authentication
+- bcrypt password hashing
+- Express middleware for authorization
+- Multer for image uploads
+- Zod or equivalent request validation
+
+## Database
+
+- MySQL 8.0+
+- Database name: `findit_db`
+- MySQL Workbench compatibility
+
+## Development tools
+
+- Git and GitHub
+- Postman
+- VS Code
+- Google AI Studio
+
+IMPORTANT:
+
+The architecture must be:
+
+React Frontend → Express Backend → MySQL Database.
+
+Do not connect React directly to MySQL.
+
+Do not use MongoDB.
+
+Do not replace MySQL with Firebase, Supabase or Firestore.
+
+Do not use localStorage as a substitute for persistent application data.
+
+localStorage may only be used for non-sensitive interface preferences if needed. Authentication should use secure HTTP-only cookies.
+
+All important operations must persist in MySQL.
+
+---
+
+# PART 3 — DATABASE DESIGN
+
+Create the MySQL database:
+
+`findit_db`
+
+Implement the following 12 core relational tables.
+
+Use InnoDB storage engine, appropriate data types, primary keys, foreign keys, indexes and constraints.
+
+All tables should have meaningful relationships.
+
+Use snake_case for database naming.
+
+## TABLE 1: users
+
+Purpose: Store all registered students, staff and administrators.
+
+Columns:
+
+- user_id INT AUTO_INCREMENT PRIMARY KEY
+- full_name VARCHAR(100) NOT NULL
+- campus_email VARCHAR(150) NOT NULL UNIQUE
+- password_hash VARCHAR(255) NOT NULL
+- role ENUM('STUDENT','STAFF','ADMIN') NOT NULL DEFAULT 'STUDENT'
+- department VARCHAR(100) NULL
+- registration_number VARCHAR(30) NULL UNIQUE
+- phone VARCHAR(15) NULL
+- account_status ENUM('ACTIVE','BLOCKED') DEFAULT 'ACTIVE'
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+- updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+
+Rules:
+
+- Hash passwords using bcrypt.
+- Never return password_hash through APIs.
+- Validate campus email.
+- Prevent duplicate accounts.
+- Only admins can block users.
+- Do not provide a public admin registration option.
+- Provide a secure initial admin creation script.
+
+## TABLE 2: categories
+
+Purpose: Store item categories.
+
+Columns:
+
+- category_id INT AUTO_INCREMENT PRIMARY KEY
+- category_name VARCHAR(60) NOT NULL UNIQUE
+- description VARCHAR(255) NULL
+
+Insert default categories:
+
+- Electronics
+- Documents and ID Cards
+- Books and Stationery
+- Bags
+- Clothing
+- Accessories
+- Keys
+- Water Bottles
+- Sports Equipment
+- Other
+
+## TABLE 3: campus_locations
+
+Purpose: Store standardized campus locations.
+
+Columns:
+
+- location_id INT AUTO_INCREMENT PRIMARY KEY
+- building_name VARCHAR(100) NOT NULL
+- area_name VARCHAR(100) NOT NULL
+- floor_number VARCHAR(20) NULL
+- landmark VARCHAR(255) NULL
+
+Insert sample campus locations:
+
+- Main Library
+- CSE Department
+- ECE Department
+- Main Canteen
+- Auditorium
+- Sports Complex
+- Parking Area
+- Laboratory
+- Administrative Block
+- Hostel
+
+Avoid hardcoding location names in the frontend.
+
+Fetch them from MySQL.
+
+## TABLE 4: lost_reports
+
+Purpose: Store lost item reports.
+
+Columns:
+
+- lost_report_id INT AUTO_INCREMENT PRIMARY KEY
+- user_id INT NOT NULL
+- category_id INT NOT NULL
+- location_id INT NOT NULL
+- item_title VARCHAR(120) NOT NULL
+- public_description TEXT NOT NULL
+- private_identifying_details TEXT NULL
+- lost_datetime DATETIME NOT NULL
+- status ENUM('OPEN','MATCHED','RESOLVED','CANCELLED') DEFAULT 'OPEN'
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+- updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- user_id → users.user_id
+- category_id → categories.category_id
+- location_id → campus_locations.location_id
+
+Rules:
+
+- A student can create multiple lost reports.
+- Private identifying details must never appear in public listings.
+- Users can edit their own eligible reports.
+- Users can cancel their own open reports.
+- Admins can review and moderate reports.
+- Prevent unauthorized modifications.
+
+## TABLE 5: found_items
+
+Purpose: Store found item reports and current custody details.
+
+Columns:
+
+- found_item_id INT AUTO_INCREMENT PRIMARY KEY
+- finder_user_id INT NOT NULL
+- category_id INT NOT NULL
+- found_location_id INT NOT NULL
+- storage_location_id INT NULL
+- current_custodian_id INT NULL
+- item_title VARCHAR(120) NOT NULL
+- public_description TEXT NOT NULL
+- found_datetime DATETIME NOT NULL
+- status ENUM('PENDING_REVIEW','AVAILABLE','RESERVED','RETURNED','ARCHIVED') DEFAULT 'PENDING_REVIEW'
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+- updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- finder_user_id → users.user_id
+- category_id → categories.category_id
+- found_location_id → campus_locations.location_id
+- storage_location_id → campus_locations.location_id
+- current_custodian_id → users.user_id
+
+Rules:
+
+- found_location_id represents where the object was discovered.
+- storage_location_id represents where the object is currently stored.
+- current_custodian_id represents the person responsible for the item.
+- Only approved found reports become publicly AVAILABLE.
+- Only an authorized user can update custody information.
+- A returned item cannot receive new claims.
+
+## TABLE 6: report_images
+
+Purpose: Store multiple images associated with lost and found reports.
+
+Columns:
+
+- image_id INT AUTO_INCREMENT PRIMARY KEY
+- lost_report_id INT NULL
+- found_item_id INT NULL
+- image_url VARCHAR(500) NOT NULL
+- is_primary BOOLEAN DEFAULT FALSE
+- uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- lost_report_id → lost_reports.lost_report_id
+- found_item_id → found_items.found_item_id
+
+IMPORTANT CONSTRAINT:
+
+Exactly one of lost_report_id and found_item_id must be populated.
+
+Implement a MySQL CHECK constraint.
+
+Allow multiple images for a report.
+
+Use local file uploads for the initial implementation. Store file paths in MySQL, not image binary data.
+
+Validate image MIME types and file sizes.
+
+## TABLE 7: match_suggestions
+
+Purpose: Maintain possible matches between lost reports and found items.
+
+Columns:
+
+- match_id INT AUTO_INCREMENT PRIMARY KEY
+- lost_report_id INT NOT NULL
+- found_item_id INT NOT NULL
+- match_score DECIMAL(5,2) NULL
+- match_reason VARCHAR(500) NULL
+- status ENUM('SUGGESTED','ACCEPTED','DISMISSED') DEFAULT 'SUGGESTED'
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- lost_report_id → lost_reports.lost_report_id
+- found_item_id → found_items.found_item_id
+
+Add UNIQUE constraint:
+
+(lost_report_id, found_item_id)
+
+Matching algorithm:
+
+Implement deterministic backend matching.
+
+Suggested criteria:
+
+- Category match: 35 points
+- Location match: 25 points
+- Date proximity: 25 points
+- Description keyword similarity: 15 points
+
+Total: 100 points.
+
+These are heuristic scores, not machine-learning predictions.
+
+Rules:
+
+- Only consider active lost reports and eligible found items.
+- Do not match an item with itself or an incompatible category.
+- Generate suggestions when a lost or found report is created or updated.
+- Avoid duplicate suggestions.
+- Display the match reason and score.
+- Allow the user to view suggestions without exposing private identifying details.
+- Recalculate scores when relevant records change.
+
+## TABLE 8: claims
+
+Purpose: Store ownership claims.
+
+Columns:
+
+- claim_id INT AUTO_INCREMENT PRIMARY KEY
+- found_item_id INT NOT NULL
+- claimant_user_id INT NOT NULL
+- linked_lost_report_id INT NULL
+- claim_description TEXT NOT NULL
+- status ENUM('PENDING','UNDER_REVIEW','APPROVED','REJECTED','WITHDRAWN') DEFAULT 'PENDING'
+- reviewed_by INT NULL
+- reviewed_at DATETIME NULL
+- decision_notes TEXT NULL
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- found_item_id → found_items.found_item_id
+- claimant_user_id → users.user_id
+- linked_lost_report_id → lost_reports.lost_report_id
+- reviewed_by → users.user_id
+
+Add UNIQUE constraint:
+
+(found_item_id, claimant_user_id)
+
+Rules:
+
+- Multiple different users may claim the same found item.
+- The same user cannot create duplicate claims for one item.
+- Users can withdraw eligible claims.
+- Only authorized admins can approve or reject claims.
+- Only one claim can become approved for a given found item.
+- Enforce this rule transactionally using row locking.
+- Preserve rejected and withdrawn claim history.
+
+## TABLE 9: verification_questions
+
+Purpose: Store private ownership verification questions.
+
+Columns:
+
+- question_id INT AUTO_INCREMENT PRIMARY KEY
+- found_item_id INT NOT NULL
+- question_text VARCHAR(255) NOT NULL
+- expected_answer TEXT NOT NULL
+- created_by INT NOT NULL
+- is_active BOOLEAN DEFAULT TRUE
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- found_item_id → found_items.found_item_id
+- created_by → users.user_id
+
+Examples:
+
+- What sticker is attached to the back of the laptop?
+- What is the color of the notebook cover?
+- What distinguishing mark is present on the object?
+- What is written inside the notebook?
+
+Rules:
+
+- Never display expected answers publicly.
+- Only authorized admins can view expected answers.
+- Encrypt expected answers at application level using AES-256-GCM and an environment-managed key.
+- Never expose encryption keys through frontend code.
+- Staff and finders can create questions only if authorized by the application rules.
+- Avoid revealing expected answers through API errors.
+
+## TABLE 10: claim_responses
+
+Purpose: Store claimant answers to verification questions.
+
+Columns:
+
+- response_id INT AUTO_INCREMENT PRIMARY KEY
+- claim_id INT NOT NULL
+- question_id INT NOT NULL
+- response_text TEXT NOT NULL
+- verification_status ENUM('PENDING','CORRECT','INCORRECT') DEFAULT 'PENDING'
+- verified_by INT NULL
+- verified_at DATETIME NULL
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- claim_id → claims.claim_id
+- question_id → verification_questions.question_id
+- verified_by → users.user_id
+
+Add UNIQUE constraint:
+
+(claim_id, question_id)
+
+Rules:
+
+- Every question must belong to the found item associated with the claim.
+- Enforce this using backend validation.
+- Only admins can mark responses as CORRECT or INCORRECT.
+- Do not automatically approve claims solely because an answer matches.
+- Store claimant answers securely.
+
+## TABLE 11: custody_records
+
+Purpose: Maintain the historical chain of custody.
+
+Columns:
+
+- custody_id INT AUTO_INCREMENT PRIMARY KEY
+- found_item_id INT NOT NULL
+- from_user_id INT NULL
+- to_user_id INT NULL
+- location_id INT NULL
+- action ENUM('REPORTED','DEPOSITED','TRANSFERRED','HANDED_OVER') NOT NULL
+- notes TEXT NULL
+- recorded_by INT NOT NULL
+- created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+
+Foreign keys:
+
+- found_item_id → found_items.found_item_id
+- from_user_id → users.user_id
+- to_user_id → users.user_id
+- location_id → campus_locations.location_id
+- recorded_by → users.user_id
+
+Rules:
+
+- Never overwrite historical custody records.
+- Every custody transfer creates a new record.
+- Keep a timestamp for each movement.
+- Show the full history in the admin dashboard.
+- Update current_custodian_id and storage_location_id consistently when custody changes.
+- Record the initial discovery and subsequent deposits.
+
+## TABLE 12: handover_records
+
+Purpose: Store final verified handovers.
+
+Columns:
+
+- handover_id INT AUTO_INCREMENT PRIMARY KEY
+- claim_id INT NOT NULL UNIQUE
+- handed_over_by INT NOT NULL
+- received_by INT NOT NULL
+- handover_location_id INT NOT NULL
+- handover_datetime DATETIME NOT NULL
+- receiver_confirmed BOOLEAN DEFAULT FALSE
+- notes TEXT NULL
+
+Foreign keys:
+
+- claim_id → claims.claim_id
+- handed_over_by → users.user_id
+- received_by → users.user_id
+- handover_location_id → campus_locations.location_id
+
+Rules:
+
+- A handover can only occur for an APPROVED claim.
+- A found item must be RESERVED before handover.
+- The receiver must match the approved claimant.
+- Only one handover is permitted per approved claim.
+- Successful handover changes found_items.status to RETURNED.
+- Update linked lost report to RESOLVED.
+- Record the final custody movement.
+- Perform all changes in a single SQL transaction.
+
+---
+
+# PART 4 — RELATIONAL DATABASE RULES
+
+The implementation must preserve these relationships.
+
+1. One user can create multiple lost reports.
+2. One user can report multiple found items.
+3. One category can be associated with multiple lost and found reports.
+4. One campus location can be associated with multiple reports.
+5. One lost report can have multiple images.
+6. One found item can have multiple images.
+7. One lost report can have multiple potential found-item matches.
+8. One found item can have multiple potential lost-report matches.
+9. One found item can receive multiple claims.
+10. One claimant can submit claims for multiple items.
+11. One found item can have multiple verification questions.
+12. One claim can have multiple verification responses.
+13. One found item can have multiple custody records.
+14. One approved claim can have at most one handover record.
+
+Use appropriate ON DELETE and ON UPDATE rules.
+
+Recommended approach:
+
+- ON DELETE RESTRICT for important historical entities.
+- ON UPDATE CASCADE for appropriate foreign keys.
+- Do not cascade-delete claims, custody records or handover records.
+- Use soft cancellation or archival for historical records.
+
+Add indexes for:
+
+- Lost report category and status.
+- Lost report date.
+- Found item category and status.
+- Found item date.
+- Claims by found item and status.
+- Match suggestions by lost report and found item.
+- Custody records by found item and creation date.
+
+Avoid creating unnecessary indexes on every column.
+
+---
+
+# PART 5 — DATABASE NORMALIZATION
+
+Design the schema according to 1NF, 2NF and 3NF.
+
+Provide a document explaining:
+
+1. How each table satisfies 1NF.
+2. How partial dependencies are avoided.
+3. How transitive dependencies are eliminated.
+4. Why users, categories and campus locations are stored separately.
+5. Why images use their own table.
+6. Why Match_Suggestions resolves the many-to-many relationship.
+7. Why Claims and Claim_Responses are separate entities.
+8. Why custody history must be preserved separately from current item state.
+
+Generate:
+
+- ER diagram.
+- Relational schema.
+- Primary-key and foreign-key documentation.
+- Normalization report.
+- SQL schema creation file.
+
+The ER diagram must use correct crow's-foot cardinalities and identify all primary and foreign keys.
+
+Do not generate an inaccurate ER diagram with disconnected tables.
+
+---
+
+# PART 6 — BACKEND IMPLEMENTATION
+
+Create a well-organized Express backend.
+
+Suggested structure:
+
+backend/
+  src/
+    config/
+      db.js
+    controllers/
+    middleware/
+      authMiddleware.js
+      roleMiddleware.js
+      errorMiddleware.js
+      uploadMiddleware.js
+    routes/
+    services/
+    validators/
+    utils/
+    app.js
+    server.js
+  uploads/
+  scripts/
+    createAdmin.js
+    seedDatabase.js
+  .env.example
+  package.json
+
+Separate routing, controllers, services and database operations.
+
+Use parameterized SQL queries.
+
+Never concatenate user-provided input directly into SQL statements.
+
+Implement centralized error handling.
+
+Use validation for every important request.
+
+## Authentication APIs
+
+Implement:
+
+POST /api/auth/register
+
+POST /api/auth/login
+
+POST /api/auth/logout
+
+GET /api/auth/me
+
+Rules:
+
+- Passwords must be bcrypt-hashed.
+- Use secure HTTP-only cookies for authentication.
+- Validate user role on the backend.
+- Prevent blocked accounts from logging in.
+- Implement JWT expiration.
+- Configure appropriate CORS and cookie settings.
+- Protect against brute-force login attempts using rate limiting.
+
+For development, document the necessary localhost cookie configuration.
+
+## User APIs
+
+GET /api/users/profile
+
+PUT /api/users/profile
+
+GET /api/users
+
+PUT /api/users/:id/status
+
+Admin-only access for user listing and blocking.
+
+## Lost report APIs
+
+POST /api/lost-reports
+
+GET /api/lost-reports
+
+GET /api/lost-reports/:id
+
+PUT /api/lost-reports/:id
+
+PATCH /api/lost-reports/:id/cancel
+
+GET /api/users/me/lost-reports
+
+Support:
+
+- Search by title.
+- Category filter.
+- Location filter.
+- Date filter.
+- Status filter.
+- Pagination.
+- Sorting.
+
+## Found item APIs
+
+POST /api/found-items
+
+GET /api/found-items
+
+GET /api/found-items/:id
+
+PUT /api/found-items/:id
+
+PATCH /api/found-items/:id/status
+
+GET /api/users/me/found-items
+
+Only authorized users can modify found-item status.
+
+## Image APIs
+
+POST /api/uploads
+
+Validate file type and file size.
+
+Accept supported image formats such as JPEG, PNG and WebP.
+
+Associate uploaded images with their respective reports.
+
+Prevent unauthorized file access and unsafe file uploads.
+
+## Match APIs
+
+GET /api/matches
+
+GET /api/lost-reports/:id/matches
+
+PATCH /api/matches/:id/status
+
+Implement deterministic matching logic in the backend.
+
+Do not expose private item details in public match results.
+
+## Claim APIs
+
+POST /api/claims
+
+GET /api/claims/my
+
+GET /api/claims/:id
+
+GET /api/admin/claims
+
+PATCH /api/admin/claims/:id/review
+
+POST /api/claims/:id/responses
+
+POST /api/admin/claims/:id/verify
+
+Implement multiple-claim handling and transaction-based approval.
+
+## Verification APIs
+
+POST /api/found-items/:id/questions
+
+GET /api/found-items/:id/questions
+
+Do not expose expected answers in public GET responses.
+
+GET /api/admin/claims/:id/verification
+
+PATCH /api/admin/responses/:id
+
+Admin-only access for sensitive verification information.
+
+## Custody APIs
+
+GET /api/found-items/:id/custody
+
+POST /api/found-items/:id/custody
+
+GET /api/admin/custody
+
+## Handover APIs
+
+POST /api/admin/claims/:id/handover
+
+GET /api/handovers/my
+
+GET /api/admin/handovers
+
+All handover operations must be transaction-based.
+
+## Dashboard APIs
+
+GET /api/dashboard/student
+
+GET /api/dashboard/staff
+
+GET /api/dashboard/admin
+
+Dashboard statistics must come from real SQL queries.
+
+---
+
+# PART 7 — IMPORTANT TRANSACTION LOGIC
+
+This is critical for the DBMS evaluation.
+
+Implement real MySQL transactions.
+
+Use `pool.getConnection()`, `beginTransaction()`, `commit()` and `rollback()` appropriately.
+
+## Transaction 1: Claim approval
+
+When an admin approves a claim:
+
+1. Begin transaction.
+2. Lock the relevant found item using SELECT ... FOR UPDATE.
+3. Verify that the found item is AVAILABLE.
+4. Verify that the claim is PENDING or UNDER_REVIEW.
+5. Check that no other claim for the same item is already APPROVED.
+6. Verify the required ownership checks.
+7. Update the claim to APPROVED.
+8. Update found item to RESERVED.
+9. Record reviewer and timestamp.
+10. Commit.
+
+If any step fails, rollback.
+
+Do not allow two claims to be approved for the same item.
+
+## Transaction 2: Item handover
+
+1. Begin transaction.
+2. Lock the found item and approved claim.
+3. Validate the receiver identity.
+4. Verify the item is RESERVED.
+5. Insert handover record.
+6. Insert final custody record.
+7. Update found item to RETURNED.
+8. Clear or appropriately update current custodian and storage fields.
+9. Update linked lost report to RESOLVED.
+10. Commit.
+
+If any operation fails, rollback.
+
+## Transaction 3: Custody transfer
+
+1. Begin transaction.
+2. Lock the found item.
+3. Verify that the actor is authorized.
+4. Insert a custody record.
+5. Update current custodian and storage location.
+6. Commit.
+
+Never update the current custody fields without inserting the corresponding history record.
+
+---
+
+# PART 8 — FRONTEND DESIGN
+
+Build a professional, polished, modern web application.
+
+The interface should look like a real campus technology product, not a basic college assignment.
+
+## Visual direction
+
+Product name: FindIT.
+
+Style:
+
+- Modern SaaS dashboard.
+- Clean and minimal.
+- Professional but friendly.
+- Consistent spacing.
+- Rounded cards.
+- Soft shadows.
+- Clear typography.
+- Responsive layouts.
+- Accessible color contrast.
+- Thoughtful empty states.
+- Consistent buttons and forms.
+
+Suggested color palette:
+
+- Primary: Indigo / Deep Blue.
+- Secondary: Teal.
+- Background: Very light neutral.
+- Text: Dark slate.
+- Success: Green.
+- Warning: Amber.
+- Error: Red.
+
+Use a consistent design system throughout the application.
+
+Avoid excessive gradients, unnecessary animations and cluttered layouts.
+
+Use Lucide icons.
+
+Every button must have a real action.
+
+Never create decorative buttons that do nothing.
+
+## Main pages
+
+### 1. Landing page
+
+Include:
+
+- FindIT logo and navigation.
+- Hero section: "Lost something on campus?"
+- Subtitle explaining the recovery platform.
+- Search bar for found items.
+- Report Lost Item CTA.
+- Report Found Item CTA.
+- Recently found items.
+- How it works section.
+- Recovery statistics.
+- Footer.
+
+Provide login and registration.
+
+### 2. Authentication pages
+
+Create:
+
+- Student registration.
+- Login.
+- Form validation.
+- Password visibility toggle.
+- Proper error messages.
+- Loading indicators.
+- Session persistence through secure authentication cookies.
+
+### 3. Student dashboard
+
+Show:
+
+- Total lost reports.
+- Total found reports.
+- Active claims.
+- Recovered items.
+- Recent activity.
+- Suggested matches.
+
+Add a sidebar with:
+
+- Dashboard
+- Report Lost
+- Report Found
+- Browse Found Items
+- My Lost Reports
+- My Found Reports
+- My Claims
+- Profile
+- Logout
+
+### 4. Report Lost Item page
+
+Form fields:
+
+- Item title.
+- Category.
+- Description.
+- Date and time lost.
+- Campus location.
+- Private identifying details.
+- Image upload.
+
+Private identifying details must never appear in public search results.
+
+### 5. Report Found Item page
+
+Form fields:
+
+- Item title.
+- Category.
+- Description.
+- Date and time found.
+- Location where found.
+- Current storage location, if applicable.
+- Image upload.
+- Optional private verification questions.
+
+After submission, show the report status.
+
+### 6. Browse Found Items page
+
+Display items as attractive cards.
+
+Each card should show:
+
+- Item photograph.
+- Item title.
+- Category.
+- Found location.
+- Date found.
+- Availability status.
+- View Details button.
+
+Add:
+
+- Search.
+- Category filter.
+- Location filter.
+- Date sorting.
+- Pagination.
+- Empty state.
+
+Do not expose finder phone numbers or private identifying information.
+
+### 7. Item details page
+
+Display:
+
+- Item images.
+- Public description.
+- Found location.
+- Date found.
+- Status.
+- Claim Item button.
+
+Allow eligible logged-in students to submit claims.
+
+Never show verification answers or expected private details.
+
+### 8. My Claims page
+
+Show:
+
+- Item information.
+- Claim submission date.
+- Claim status.
+- Verification status.
+- Admin decision notes, when appropriate.
+- Handover status.
+
+Use meaningful status badges.
+
+### 9. Suggested Matches page
+
+Display:
+
+- Possible lost-found matches.
+- Match score.
+- Match reason.
+- Item title and category.
+- Relevant date and location.
+- View Details action.
+
+Clearly label these as system-generated suggestions, not confirmed ownership.
+
+### 10. Staff dashboard
+
+Show:
+
+- Items currently in custody.
+- Pending deposits.
+- Recent transfers.
+- Storage locations.
+- Item custody history.
+
+Allow authorized staff to record deposits and transfers.
+
+### 11. Admin dashboard
+
+Create a comprehensive administration interface.
+
+Overview cards:
+
+- Total users.
+- Total lost reports.
+- Total found reports.
+- Pending claims.
+- Approved claims.
+- Successfully recovered items.
+- Unclaimed items.
+
+Include charts:
+
+- Lost vs found items.
+- Reports by category.
+- Reports by campus location.
+- Monthly recovery trends.
+- Claim approval and rejection statistics.
+
+Every chart must use actual database data.
+
+Admin sections:
+
+- User Management.
+- Lost Reports.
+- Found Items.
+- Categories.
+- Campus Locations.
+- Claims.
+- Verification.
+- Custody Management.
+- Handover Records.
+- Analytics.
+
+Admin must be able to search, filter, review and update records.
+
+### 12. Claim review page
+
+Display:
+
+- Item details.
+- Claimant information.
+- Linked lost report, if available.
+- Claim description.
+- Verification questions.
+- Claimant responses.
+- Verification status.
+- Approve and Reject actions.
+- Decision notes.
+
+Never expose encrypted expected answers through ordinary student APIs.
+
+### 13. Custody history page
+
+Show a chronological timeline:
+
+- Item reported.
+- Item deposited.
+- Item transferred.
+- Storage updated.
+- Item handed over.
+
+Display date, time, responsible person, location and action.
+
+---
+
+# PART 9 — DATABASE-DRIVEN ANALYTICS
+
+Implement real SQL-powered analytics.
+
+Required queries:
+
+1. Total number of lost reports.
+2. Total number of found items.
+3. Number of successfully recovered items.
+4. Most frequently reported lost-item category.
+5. Campus location with the highest number of lost reports.
+6. Campus location with the highest number of found reports.
+7. Users who submitted more than one report.
+8. Found items that have received no claims.
+9. Pending claims grouped by status.
+10. Monthly item recovery statistics.
+11. Average time between item discovery and successful handover.
+12. Percentage of found items successfully returned.
+
+Use appropriate:
+
+- INNER JOIN.
+- LEFT JOIN.
+- GROUP BY.
+- HAVING.
+- ORDER BY.
+- Aggregate functions.
+- Subqueries.
+- Date functions.
+
+Create a SQL VIEW for available found items.
+
+Create a stored procedure for a location-wise recovery report.
+
+Create a trigger or equivalent controlled database mechanism to record important item status transitions in a separate optional status-history table, if implemented.
+
+If adding an optional table, document why it is needed and keep it separate from the 12 core tables.
+
+---
+
+# PART 10 — SEED DATA AND DEMONSTRATION
+
+Create realistic sample data.
+
+The seed script should populate:
+
+- 1 admin account.
+- 3 staff accounts.
+- At least 15 student accounts.
+- 10 categories.
+- 10 campus locations.
+- At least 20 lost reports.
+- At least 20 found items.
+- At least 15 match suggestions.
+- At least 10 claims.
+- Verification questions and responses.
+- Custody records.
+- At least 5 completed handovers.
+
+Include records with different statuses:
+
+- OPEN.
+- MATCHED.
+- RESOLVED.
+- PENDING_REVIEW.
+- AVAILABLE.
+- RESERVED.
+- RETURNED.
+- PENDING.
+- APPROVED.
+- REJECTED.
+
+Seed data must be inserted in correct foreign-key order.
+
+Use fictional names, fictional emails and dummy phone numbers.
+
+Provide a clearly documented development admin account.
+
+Never use real personal information.
+
+Ensure seed execution does not accidentally duplicate records.
+
+---
+
+# PART 11 — SECURITY AND VALIDATION
+
+Implement:
+
+1. Bcrypt password hashing.
+2. JWT-based authentication.
+3. Secure HTTP-only cookies.
+4. Role-based access control.
+5. Parameterized SQL.
+6. Input validation.
+7. Proper CORS configuration.
+8. Rate limiting.
+9. Secure image upload validation.
+10. Centralized error handling.
+11. Protection against unauthorized API calls.
+12. Private data access restrictions.
+13. Secure environment variable management.
+14. Protection against duplicate submissions.
+15. Proper transaction rollback.
+
+Create `.env.example` with:
+
+DB_HOST=
+DB_PORT=
+DB_USER=
+DB_PASSWORD=
+DB_NAME=findit_db
+JWT_SECRET=
+ENCRYPTION_KEY=
+CLIENT_URL=
+PORT=
+
+Do not hardcode credentials or secret keys.
+
+Do not expose secrets to the frontend.
+
+---
+
+# PART 12 — TESTING
+
+Create a test plan for the complete application.
+
+Test at least these scenarios:
+
+1. A student registers successfully.
+2. Duplicate email registration is rejected.
+3. Invalid login is rejected.
+4. A student creates a lost report.
+5. A student creates a found report.
+6. A user searches for found items.
+7. Matching suggestions are generated.
+8. A student submits a claim.
+9. Two different students claim the same item.
+10. Admin approves one claim.
+11. Another claim cannot also be approved.
+12. Unauthorized users cannot approve claims.
+13. Verification answers are not publicly accessible.
+14. Staff transfers an item.
+15. The custody timeline is updated.
+16. Admin records the final handover.
+17. Returned items cannot receive new claims.
+18. Database rollback occurs when a transaction fails.
+19. Images are uploaded and displayed correctly.
+20. Dashboard analytics reflect actual database records.
+
+Test the frontend and backend together.
+
+Fix all major integration errors before considering the project complete.
+
+---
+
+# PART 13 — PROJECT DOCUMENTATION
+
+Generate these deliverables:
+
+1. README.md.
+2. Complete folder structure.
+3. `database/schema.sql`.
+4. `database/seed.sql`.
+5. ER diagram in Mermaid ER syntax.
+6. Relational schema documentation.
+7. Normalization report.
+8. API documentation.
+9. Setup instructions.
+10. Testing report.
+11. Project architecture diagram.
+12. Sample SQL queries.
+13. User-role documentation.
+
+The README must explain how to:
+
+- Install Node.js dependencies.
+- Install and configure MySQL.
+- Create `findit_db`.
+- Execute schema.sql.
+- Execute seed.sql.
+- Configure environment variables.
+- Start the backend.
+- Start the frontend.
+- Access the application.
+- Log in with the development admin account.
+
+Make the project reproducible on another group member's laptop.
+
+---
+
+# PART 14 — DEVELOPMENT STRATEGY
+
+Do not try to generate everything in one uncontrolled operation.
+
+Build in the following phases.
+
+## PHASE 1 — DATABASE FOUNDATION
+
+First create:
+
+- Complete SQL schema.
+- 12 core tables.
+- Primary keys.
+- Foreign keys.
+- Constraints.
+- Indexes.
+- Seed data.
+- ER diagram.
+- Normalization documentation.
+
+Verify the schema before proceeding.
+
+## PHASE 2 — BACKEND
+
+Build:
+
+- Express application.
+- MySQL connection pool.
+- Authentication.
+- Authorization middleware.
+- Report APIs.
+- Matching service.
+- Claim APIs.
+- Verification APIs.
+- Custody APIs.
+- Handover APIs.
+- Dashboard queries.
+
+Test all APIs.
+
+## PHASE 3 — FRONTEND
+
+Build:
+
+- Landing page.
+- Authentication.
+- Student dashboard.
+- Lost report form.
+- Found report form.
+- Browse items.
+- Item details.
+- Claim pages.
+- Match suggestions.
+- Staff dashboard.
+- Admin dashboard.
+- Analytics.
+
+Use actual API responses.
+
+## PHASE 4 — INTEGRATION
+
+Connect every frontend page to the correct backend endpoint.
+
+Verify:
+
+- Registration and login.
+- Report creation.
+- Search and filters.
+- Image uploads.
+- Claims.
+- Verification.
+- Admin approval.
+- Custody updates.
+- Handover.
+- Analytics.
+
+## PHASE 5 — FINAL TESTING
+
+Run all tests.
+
+Check for:
+
+- Broken imports.
+- Missing dependencies.
+- Invalid SQL.
+- Foreign-key failures.
+- Authentication problems.
+- Incorrect role permissions.
+- Race conditions.
+- Broken image paths.
+- Inconsistent frontend/backend status values.
+- Database connection problems.
+
+Fix all issues.
+
+---
+
+# PART 15 — STRICT RULES
+
+These instructions are mandatory.
+
+**RULE 1: REAL DATABASE**
+
+MySQL must be the actual persistent database.
+
+Never replace MySQL operations with hardcoded objects or mock arrays.
+
+**RULE 2: NO FAKE FUNCTIONALITY**
+
+Every form, button, search filter, table and dashboard must perform its intended action.
+
+**RULE 3: NO FAKE ANALYTICS**
+
+Statistics must come from SQL queries, not manually entered values.
+
+**RULE 4: NO FAKE AUTHENTICATION**
+
+Implement actual backend authentication and authorization.
+
+**RULE 5: PRESERVE DATABASE CONSISTENCY**
+
+Every insert, update, claim approval, transfer and handover must preserve referential integrity.
+
+**RULE 6: KEEP THE PROJECT MANAGEABLE**
+
+Do not introduce unnecessary microservices, complicated AI models, payment gateways, external services or blockchain.
+
+**RULE 7: DO NOT OMIT FEATURES SILENTLY**
+
+If a requested feature cannot be completed, explain the limitation and provide a working alternative.
+
+**RULE 8: NEVER DESTROY WORKING IMPLEMENTATIONS**
+
+When extending the project, preserve existing functionality. Do not rewrite working files unnecessarily.
+
+**RULE 9: USE CONSISTENT NAMING**
+
+Keep database column names, API field names, frontend types and status values consistent.
+
+**RULE 10: VERIFY BEFORE CLAIMING COMPLETION**
+
+Do not claim that the MySQL integration works unless an actual connection has been established and database operations have been tested.
+
+---
+
+# PART 16 — FIRST RESPONSE REQUIRED
+
+Before generating the entire application, do the following:
+
+1. Confirm that you understand the FindIT project.
+2. Present the complete architecture.
+3. Present the proposed 12-table relational schema.
+4. Explain all relationships and cardinalities.
+5. Identify any schema issues or improvements.
+6. Show the planned folder structure.
+7. Explain the implementation phases.
+
+Then begin Phase 1.
+
+Do not stop after giving me a plan. Start creating the actual project files and implementation.
+
+If the environment cannot directly create or run a MySQL server, generate the complete MySQL-compatible SQL files and backend integration. Clearly distinguish generated code from verified execution. Never silently substitute another database.
+
+**FINAL GOAL:**
+
+Deliver a complete, responsive, functional, database-driven FindIT application that can be demonstrated to a university DBMS evaluator.
+
+The evaluator should be able to:
+
+- Register and log in as different roles.
+- Submit lost and found reports.
+- See real records stored in MySQL.
+- Run meaningful SQL queries in MySQL Workbench.
+- See the correct primary and foreign-key relationships.
+- Demonstrate normalization.
+- Demonstrate transaction handling.
+- Submit and review ownership claims.
+- Track item custody.
+- Complete a verified item handover.
+- View accurate database-driven analytics.
+
+Build this as a real full-stack relational database application, not just a UI prototype.
+
+Begin with Phase 1: DATABASE FOUNDATION.

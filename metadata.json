@@ -1,0 +1,6 @@
+{
+  "name": "FindIT — Campus Lost & Found Management System",
+  "description": "Campus Lost Property Recovery and Ownership Verification System with MySQL 8.0 schema, role-based workflows, and transaction-safe handovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
