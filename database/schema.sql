@@ -10,7 +10,9 @@ CREATE DATABASE IF NOT EXISTS findit_db
 
 USE findit_db;
 
--- Drop dependent tables in reverse foreign key order for clean re-runs
+-- Drop dependent objects in reverse dependency order for clean re-runs
+DROP TRIGGER IF EXISTS trg_report_images_before_insert;
+DROP TRIGGER IF EXISTS trg_report_images_before_update;
 DROP VIEW IF EXISTS view_available_found_items;
 DROP VIEW IF EXISTS view_active_match_suggestions;
 DROP PROCEDURE IF EXISTS sp_location_recovery_report;
@@ -125,6 +127,8 @@ CREATE TABLE found_items (
 -- TABLE 6: report_images
 -- Purpose: Associate multiple photo evidence items with lost reports or found items.
 -- Constraint: Exactly one of lost_report_id or found_item_id must be populated.
+-- Note: MySQL 8.0 forbids CHECK constraints referencing columns used in FK
+--       referential actions (Error 3823). Enforced via BEFORE INSERT/UPDATE triggers.
 -- ============================================================================
 CREATE TABLE report_images (
   image_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -135,13 +139,39 @@ CREATE TABLE report_images (
   uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_img_lost FOREIGN KEY (lost_report_id) REFERENCES lost_reports(lost_report_id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_img_found FOREIGN KEY (found_item_id) REFERENCES found_items(found_item_id) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT chk_image_parent CHECK (
-    (lost_report_id IS NOT NULL AND found_item_id IS NULL) OR
-    (lost_report_id IS NULL AND found_item_id IS NOT NULL)
-  ),
   INDEX idx_img_lost (lost_report_id),
   INDEX idx_img_found (found_item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DELIMITER //
+
+CREATE TRIGGER trg_report_images_before_insert
+BEFORE INSERT ON report_images
+FOR EACH ROW
+BEGIN
+  IF NOT (
+    (NEW.lost_report_id IS NOT NULL AND NEW.found_item_id IS NULL) OR
+    (NEW.lost_report_id IS NULL AND NEW.found_item_id IS NOT NULL)
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'chk_image_parent violated: exactly one of lost_report_id or found_item_id must be set.';
+  END IF;
+END //
+
+CREATE TRIGGER trg_report_images_before_update
+BEFORE UPDATE ON report_images
+FOR EACH ROW
+BEGIN
+  IF NOT (
+    (NEW.lost_report_id IS NOT NULL AND NEW.found_item_id IS NULL) OR
+    (NEW.lost_report_id IS NULL AND NEW.found_item_id IS NOT NULL)
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'chk_image_parent violated: exactly one of lost_report_id or found_item_id must be set.';
+  END IF;
+END //
+
+DELIMITER ;
 
 -- ============================================================================
 -- TABLE 7: match_suggestions
